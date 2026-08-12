@@ -1,0 +1,6 @@
+{
+  "name": "Projeção de Compra de Pneus 2026",
+  "description": "Painel executivo de projeção e acompanhamento anual de compra de pneus - Armazém Mateus Gestão de Frota",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
