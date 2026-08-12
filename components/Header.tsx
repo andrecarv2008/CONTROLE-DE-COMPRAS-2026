@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Shield, RefreshCw, Database, FileSpreadsheet, Image as ImageIcon, Sun, Moon } from 'lucide-react';
+import React, { useState } from 'react';
+import { Shield, RefreshCw, Database, FileSpreadsheet, Image as ImageIcon, Sun, Moon, Share2, Check } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 
 interface HeaderProps {
@@ -11,6 +11,7 @@ interface HeaderProps {
   onExportCSV: () => void;
   onDownloadImage?: () => void;
   isCapturingImage?: boolean;
+  onShareLink?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,8 +21,18 @@ export const Header: React.FC<HeaderProps> = ({
   onExportCSV,
   onDownloadImage,
   isCapturingImage = false,
+  onShareLink,
 }) => {
   const { isDark, toggleTheme } = useTheme();
+  const [copied, setCopied] = useState(false);
+
+  const handleShareClick = () => {
+    if (onShareLink) {
+      onShareLink();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
 
   return (
     <header className={`flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b ${isDark ? 'border-slate-800/80' : 'border-slate-200'}`}>
@@ -92,6 +103,33 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
         </button>
+
+        {/* Share Link Action */}
+        {onShareLink && (
+          <button
+            onClick={handleShareClick}
+            className={`flex items-center gap-1.5 border rounded-xl px-3.5 py-1.5 transition-all font-semibold text-xs shadow-sm cursor-pointer ${
+              copied
+                ? 'bg-emerald-600 text-white border-emerald-500'
+                : isDark
+                ? 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border-cyan-500/40 hover:border-cyan-400'
+                : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-200 hover:border-cyan-300'
+            }`}
+            title="Copiar link com todos os dados e importações inclusos"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-white animate-bounce" />
+                <span>Link Copiado!</span>
+              </>
+            ) : (
+              <>
+                <Share2 className={`w-3.5 h-3.5 ${isDark ? 'text-cyan-400' : 'text-cyan-600'}`} />
+                <span>Compartilhar Link</span>
+              </>
+            )}
+          </button>
+        )}
 
         {/* Data Management Action */}
         <button

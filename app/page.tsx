@@ -23,7 +23,8 @@ import { RankingPorFilial, RankingItem } from '@/components/RankingPorFilial';
 import { AtingimentoPorMesChart, MonthlyExecutionItem } from '@/components/AtingimentoPorMesChart';
 import { ComparativoFiliais } from '@/components/ComparativoFiliais';
 import { DataManagementModal } from '@/components/DataManagementModal';
-import { FileSpreadsheet, Upload, RotateCcw } from 'lucide-react';
+import { FileSpreadsheet, Upload, RotateCcw, Share2, CheckCircle2, X, Link, Copy } from 'lucide-react';
+import { loadDatasetFromUrl, getShareableUrl } from '@/lib/shareUtils';
 
 const LOCAL_STORAGE_KEY = 'pneus_projecao_records_2026';
 
@@ -80,6 +81,9 @@ function DashboardContent() {
   const [lastUpdated, setLastUpdated] = useState<string>('27/06/2026 15:33');
   const [isDataModalOpen, setIsDataModalOpen] = useState<boolean>(false);
 
+  const [sharedBannerMsg, setSharedBannerMsg] = useState<string | null>(null);
+  const [shareToast, setShareToast] = useState<string | null>(null);
+
   // Comparison mode state
   const [isCompareMode, setIsCompareMode] = useState<boolean>(false);
   const [filialA, setFilialA] = useState<string>('CD 88');
@@ -91,9 +95,23 @@ function DashboardContent() {
     return Array.from(set).sort();
   }, [records]);
 
-  // Restore records from localStorage safely after initial mount
+  // Restore records from URL link or localStorage safely after initial mount
   useEffect(() => {
     try {
+      // 1. Prioritize dataset passed in shared URL hash/query
+      const urlDataset = loadDatasetFromUrl();
+      if (urlDataset && urlDataset.length > 0) {
+        const unique = ensureUniqueIds(urlDataset);
+        requestAnimationFrame(() => {
+          setRecords(unique);
+          setSharedBannerMsg(`Dados importados e salvos via link compartilhado (${unique.length} registros).`);
+        });
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(unique));
+        hasMountedRef.current = true;
+        return;
+      }
+
+      // 2. Otherwise restore from localStorage
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (saved !== null) {
         const parsed = JSON.parse(saved);
@@ -103,7 +121,6 @@ function DashboardContent() {
             setRecords(uniqueParsed);
           });
         } else if (Array.isArray(parsed) && parsed.length === 0) {
-          // Keep empty if explicitly saved as empty
           requestAnimationFrame(() => {
             setRecords([]);
           });
@@ -113,20 +130,43 @@ function DashboardContent() {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initial));
       }
     } catch (e) {
-      console.error('Error loading records from localStorage:', e);
+      console.error('Error loading records from localStorage or URL:', e);
     }
     hasMountedRef.current = true;
   }, []);
 
-  // Persist records to localStorage
+  // Persist records to localStorage & sync shareable URL hash
   useEffect(() => {
     if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
+      if (typeof window !== 'undefined' && records.length > 0) {
+        const shareUrl = getShareableUrl(records);
+        window.history.replaceState(null, '', shareUrl);
+      }
     } catch (e) {
       console.error('Error saving records to localStorage:', e);
     }
   }, [records]);
+
+  // Handler to copy shareable link with current imported data
+  const handleShareLink = () => {
+    const shareUrl = getShareableUrl(records);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', shareUrl);
+    }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        setShareToast('Link com todos os dados e importações copiado para a área de transferência!');
+        setTimeout(() => setShareToast(null), 4000);
+      }).catch(() => {
+        // Fallback prompt if clipboard API blocked
+        window.prompt('Copie o link do painel abaixo:', shareUrl);
+      });
+    } else {
+      window.prompt('Copie o link do painel abaixo:', shareUrl);
+    }
+  };
 
   // Filtered dataset according to user selection
   const filteredRecords = useMemo(() => {
@@ -565,7 +605,37 @@ function DashboardContent() {
         onExportCSV={handleExportCSV}
         onDownloadImage={handleDownloadImage}
         isCapturingImage={isCapturingImage}
+        onShareLink={handleShareLink}
       />
+
+      {/* Shared Link Data Loaded Banner */}
+      {sharedBannerMsg && (
+        <div className={`border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs shadow-md transition-all ${
+          isDark
+            ? 'bg-cyan-950/70 border-cyan-500/50 text-cyan-200'
+            : 'bg-cyan-50 border-cyan-300 text-cyan-900'
+        }`}>
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-cyan-500 shrink-0" />
+            <span className="font-semibold">{sharedBannerMsg}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleShareLink}
+              className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Share2 className="w-3 h-3" />
+              <span>Copiar Link para Enviar</span>
+            </button>
+            <button
+              onClick={() => setSharedBannerMsg(null)}
+              className="p-1 text-cyan-400 hover:text-cyan-100 rounded cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Top Filter Bar with Comparison Toggle */}
       <FilterBar
@@ -735,7 +805,22 @@ function DashboardContent() {
         onResetData={handleResetData}
         onClearAllData={handleClearAllData}
         onImportBatch={handleImportBatch}
+        onShareLink={handleShareLink}
       />
+
+      {/* Toast Share Link Notification */}
+      {shareToast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-cyan-950/95 text-cyan-100 border border-cyan-400/60 rounded-xl px-4 py-3 shadow-2xl flex items-center gap-3 backdrop-blur-md animate-fade-in max-w-md">
+          <CheckCircle2 className="w-5 h-5 text-cyan-400 shrink-0" />
+          <span className="text-xs font-semibold leading-relaxed">{shareToast}</span>
+          <button
+            onClick={() => setShareToast(null)}
+            className="text-cyan-400 hover:text-white font-bold ml-1 text-xs cursor-pointer p-0.5"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Toast Error Notification */}
       {toastMessage && (

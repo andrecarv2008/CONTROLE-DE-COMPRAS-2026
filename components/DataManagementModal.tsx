@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { PurchaseRecord, MONTHS, FILIAIS, MEDIDAS, formatCurrency, MEDIDA_PRICES } from '@/lib/data';
 import { validateImportedFile, transformSpreadsheetData } from '@/lib/excelParser';
-import { X, Plus, Trash2, Edit3, Save, RotateCcw, FileText, Upload, FileSpreadsheet, Download, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Plus, Trash2, Edit3, Save, RotateCcw, FileText, Upload, FileSpreadsheet, Download, CheckCircle2, AlertCircle, Share2, Link, Check } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -16,6 +16,7 @@ interface DataManagementModalProps {
   onResetData: () => void;
   onClearAllData?: () => void;
   onImportBatch: (newRecords: PurchaseRecord[], replaceMode: boolean) => void;
+  onShareLink?: () => void;
 }
 
 export const DataManagementModal: React.FC<DataManagementModalProps> = ({
@@ -27,6 +28,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
   onResetData,
   onClearAllData,
   onImportBatch,
+  onShareLink,
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -35,6 +37,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showUploadZone, setShowUploadZone] = useState<boolean>(false);
   const [replaceMode, setReplaceMode] = useState<boolean>(false);
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
 
   // Upload state
   const [parsedPreview, setParsedPreview] = useState<PurchaseRecord[] | null>(null);
@@ -276,6 +279,36 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {onShareLink && (
+              <button
+                onClick={() => {
+                  onShareLink();
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 2500);
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
+                  copiedLink
+                    ? 'bg-emerald-600 text-white border-emerald-500'
+                    : isDark
+                    ? 'bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border-cyan-500/40'
+                    : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-200'
+                }`}
+                title="Copiar link contendo todas as importações e dados atuais"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-white animate-bounce" />
+                    <span>Link Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3.5 h-3.5 text-cyan-500" />
+                    <span>Gerar Link Compartilhável</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               onClick={() => setShowUploadZone(!showUploadZone)}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
